@@ -1,0 +1,300 @@
+= Quake Arcade Tournament Edition (QATE) revisited
+
+image::docs/images/QATE_cabinet.png[Quake Arcade Tournament Edtion cabinet]
+
+== What is QATE?
+
+*Quake: Arcade Tournament Edition (QATE)* is an ultra-rare, officially licensed 1998 arcade adaptation of id Software's _Quake_, developed by LBE Systems and distributed by Lazer-Tron. Built on off-the-shelf Windows 95 PC hardware with a 3dfx Quantum3D graphics card, the cabinet replaced traditional keyboard-and-mouse controls with an optical trackball and a 7-button layout. Gameplay reworked the original formula into timed, coin-op deathmatches featuring single-player monsters, a hybrid arsenal from _Quake_ and _Quake II_, a port of _Quake II_'s iconic "The Edge" (Q2DM1) map, and in-game prize crates that dispensed physical redemption tickets.
+
+== Why It Matters
+
+* *A Lost Chapter of FPS History:* With only ~20 prototype cabinets manufactured before Lazer-Tron's acquisition canceled the project, QATE represents a fascinating "what-if" attempt to translate hardcore PC arena shooters into the coin-op arcade ecosystem.
+* *Unique Hybrid Design:* Rather than a straight port, QATE is an official remix—blending _Quake_ and _Quake II_ assets, custom HUD elements, and arcade-paced mechanics that never appeared in retail PC releases.
+* *A Milestone in Game Preservation:* For over two decades, the game was trapped behind custom hardware encryption and proprietary I/O boards. Cracking its hard drive dumps unlocked a piece of gaming history that would have otherwise been lost to bit rot and hardware failure.
+
+
+== Purposes of this repo
+
+* Some quirks for installation Quake Arcade Tournament Edition (QATE) on modern Linux distro and running it
+* Making it playable with arcade experience
+* Creating custom control panel for your future arcade cabinet
+* Adding real printer support for prize tickets
+
+All experience described is personal and there is no 100% warranty that it will work for you.
+
+== Other sources of information
+Fantastic job was done by people, who actually decrypted QATE binary, making it runnable on standard Windows PC.
+
+Check this https://github.com/mills5/quakeat-decrypted[repository] for details, or use my https://github.com/znoxx/quakeat-decrypted[fork] of this repo.
+
+README contains some links, which make you familiar with QATE.
+
+== Getting MAME dump of QATE and digging it
+One should look for `quakeat.chd` with CRC32 value `1fd1a8b8`
+
+----
+python3 -c 'import zlib, sys; c = 0; f = open(sys.argv[1], "rb"); [c := zlib.crc32(b, c) for b in iter(lambda: f.read(65536), b"")]; print(f"{c:08x}")' ./quakeat.chd
+----
+
+Snippet above will do the job.
+
+But where to get it ?
+
+Check out MAME rom dumps in usual places -- torrent trackers, archive.org, etc. For example -- https://www.planetemu.net/en/rom/mame-roms-merged/quake[here]
+
+NOTE: This version differs from mine (different CRC). But well, looks like contents are the same and Quake differs only with some log file, so it also can be used.
+
+I've uploaded a copy  found long time ago to this https://archive.org/details/quake-arcade-tournament-edition.-7z[URL], it already bundled with decrypted glquake. However, one will be able to run it immediately in Windows with some nGlide magic (also bundled).
+
+=== Opening the CHD
+
+Once `quake.chd` is obtained, it can be converted to ISO for easy mounting:
+----
+chdman extracthd -i quakeat.chd -o qtest.iso
+----
+
+NOTE: chdman can be found separately or installed via mame-tools packages or similar. Check your linux distribution.
+
+Now ISO (qtest.iso) is mountable and we can deep-dive into digital archeology.
+
+=== Contents
+Actually, once mounted, one (if old enough :)) will see some familiar Windows 95 layout!
+
+image::docs/images/disk_contents.png[Welcome to 30 year old disk image]
+
+If you are feeling adventurous, you can even convert this image to something "eatable" by you favourite hypervisor and try to run vanilla VM.
+
+So our goal is `Quake` dir -- you can copy it. And for some reason I had an interest to [[printerfolder]]`printer`  folder (later I will cover it).
+
+
+== Running it under Wine
+
+If you reached this point -- it is assumed, that you are:
+
+* On Linux desktop/notebook with some non-marginal environment like Gnome/KDE/XFCE
+* You are familiar with Linux
+* You are aware of Wine
+
+Good luck, you'll need it.
+
+First things first, some more assumptions below.
+
+You have:
+
+* Wine installed
+* Winetricks insalled
+* Modern video card with Vulkan support
+
+Last one appears to be mandatory for current setup, but if one is running it on obsolete hardware -- you are on your own.
+
+At least with DXVK and
+
+=== Preparation
+. Put `Quake` folder to your e.g. `/home/user/Games/ game directory
+. Put  `glquake_decrypted.exe` in `/home/user/Games/Quake directory
+. Create separate Wine prefix folder e.g. in /home/user/Games/Quake/wineprefix
+. Install dxvk into this wineprefix
++
+----
+WINEPREFIX=/home/user/Games/Quake/wineprefix winetrics dxvk
+----
+. Download nGlide wrapper! https://www.zeus-software.com/downloads/nglide[From here]
+. Execute nGlide installer:
++
+----
+WINEPREFIX=/home/user/Games/Quake/wineprefix wine ~/Downloads/nGlide210_setup.exe
+----
++
+Optionally, disable 3dfx splash, if you want:
++
+----
+cd Games/Quake
+WINEPREFIX=/home/user/Games/Quake/wineprefix  wine ./wineprefix/drive_c/windows/syswow64/nglide_config.exe
+----
++
+Just tick last option in GUI. For other options -- leave as is. However, you still can tweak them, if you know, what are you doing.
+
+NOTE: Most probably you can extract somewhere glide dlls and put to `Quake` folder and avoid this extra installation, but it's subject of testing/investigation.
+
+Also, install https://github.com/ValveSoftware/gamescope[GameScope] for your distribution. On my Manjaro it available in repositories.
+
+GameScope will allow one to start game in full screen preserving original aspect ratio. Original QATE was designed for CRT monitors with 640x480 resolution.
+Sure, it can be run _without_ GameScope, but GS will give you some interesting scaling options.
+
+=== Configuration
+
+One will need to have usable configuration for Quake Arcade Tournament Edition, so we need to update some config files.
+
+Old "quakers" will find something familiar in configuration.
+
+==== ID1/quake.rc
+We need to disable all .avi files here. At least initially.
+
+First -- wine _may_ not handle them correctly.
+
+* Some ancient codecs are used
+* They may bring instability to the system (I bumped some freezes initially)
+
+Just add C++ like comment to all strings looking like  `startdemos xxx\yyy.avi`.
+
+Example:
+
+----
+startdemos avis\lbe.avi --> //startdemos avis\lbe.avi
+----
+
+Despite the fact, that there is an option like `avi_fullscreen` in other config file -- it just showed me black placeholder with sound.
+
+NOTE: Most probably one should re-encode them to something consumable by wine + upscale to native resolution. Not today.
+
+==== ID/config.cfg
+Let's configure input to make our system usable.
+
+===== Lines to add
+----
+bind "a" "+moveleft"
+bind "d" "+moveright"
+bind "s" "+back"
+bind "w" "+forward"
+bind "F11" "menu_operator"
+bind "MOUSE1" "+a_attack"
+bind "MOUSE2" "+a_jump"
+bind "MOUSE3" "impulse 10"
+menukey MOUSE1  ENTER
+menukey MOUSE2  DOWNARROW
+----
+==== Lines to change
+----
+bind "F12" "screenshot"
+----
+Is changed to:
+----
+bind "F12" "coin_drop"
+----
+
+Not sure if we need screenshot functionality here, but we definitely need to drop some coins, if "Freeplay" mode is disabled.
+
+NOTE: For those, who are looking too far: coin_drop can be bound to something like "F22" and one can create coin acceptor, which will send "F22" to system via custom controller.
+
+Ok, we are almost ready to launch. Rest of options can be easily tweaked in game.
+
+=== Launch it
+
+First launch without fancy scaling.
+----
+cd /home/user/Games/Quake
+WINEPREFIX=/home/user/Games/Quake/wineprefix  wine ./glquake_decrypted.exe -nogci
+----
+
+Game should launch full screen, not showing you initial videos. If you extracted files from CHD, you should already be in "Free Play" mode.
+
+Try to follow on-screen instructions like "Press attack to play", "Press jump to select" and "Press attack to select" in game menu. Start with single player.
+
+Hitting ESC (sometimes a couple of times)  will bring you to very familiar Quake menu, where you can tweak the rest, like mouse inversions and arcade-related controls.
+
+Press F9 to exit game, when done.
+
+Congratulations, you have successfully configured and launched mysterious "Quake Arcade Tournament edition"
+
+For fancy scaling we will use GameScope tool.
+
+----
+cd /home/user/Games/Quake
+WINEPREFIX=/home/user/Games/Quake/wineprefix  gamescope -w 640 -h 480 -f -F linear --  sh -c "wine explorer /desktop=Game,640x480 ./glquake_decrypted.exe -nogci;wineboot -k"
+----
+
+Last `;wineboot -k` is needed to correctly(?) stop wine server. At least on my setup. However, it can lead to some unpredictable results -- e.g. stopping other wine apps, which were running.
+So feel free to investigate.
+
+Let's get back to GameScope mode. Most interesting option here is `-F`.
+
+Documentation says:
+----
+-F, --filter
+upscaler filter (linear, nearest, fsr, nis, pixel, sgsr)
+fsr => AMD FidelityFX™ Super Resolution 1.0
+nis => NVIDIA Image Scaling v1.0.3
+sgsr => Snapdragon™ Game Super Resolution 1 with RCAS
+----
+
+So feel free to change scaler according to your needs. I tried several, results are pretty awesome.
+
+==== Multiplayer
+Actually, I have not tried multiplayer mode with "humans". If interested, one can just select "Multiplayer", wait for timeout looking for other nodes and see map is filled with bots.
+
+Or, try to run two or more instances of QATE on same network and see what will happen.
+
+== Adding printed tickets
+
+QATE initially had built-in printer to print "Arcade Tickets", which player could exchange to some prizes at arcade gallery.
+
+Related settings can be easily found in Quake menu inside. One can configure to print ticket or not, how often print them, etc.
+
+That's why I mentioned `printer` folder <<printerfolder, previously>>.
+
+It contains sort of driver. Let's check, what is inside help file.
+
+I guess it should be something fast and simple, like text only and...
+
+image::docs/images/cbm_printer.png[Citizen in da house!]
+
+----
+iDP 3530,3535,3540,3541
+CBM-730,750
+----
+
+That's what I expected. It's a generic text only printer, manufactured by Citizen. Some research also indicated, that it could have secondary color (e.g. red) for printing.
+
+But it controlled via byte sequence, very similar to Epson or whatever.
+
+Assumption: We can pick ESCPOS-compatible thermal printer with serial/bluetooth/lp interface and... make a translator from Citizen commands to ESCPOS ones.
+
+Due to flexibility of Wine, we can redirect PRN port of Windows to FIFO buffer created by `mkfifo` command in Linux. Translator will wait for data, translate in real time and send to our 21 century ESCPOS printer. See `dos_devices` folder in your Wine Prefix. It's a set of symlinks to some places on host systems.
+
+Long story short: it worked. It worked perfectly. Of course, with some tradeoffs, but I have got tickets!!
+
+For detailed howto -- use this xref:docs/quake-printer.adoc[document].
+
+== Custom controller
+
+Look at original control panel for QATE cabinet:
+
+image::docs/images/panel-original1.png[]
+image::docs/images/panel-original2.png[]
+image::docs/images/panel-original-foto.png[]
+
+Since we are talking about creating arcade cabinet, it makes sense to create some custom panel.
+
+In short -- composite hid device, impersonating mouse and small WASD keyboard.
+
+Current set of available controllers on the market will allow to do it.
+
+So, for sort of design, blueprints and firmware -- use this xref:docs/quake-controller.adoc[document]
+
+== Future ?
+
+What I'm still chasing:
+
+=== Full integration with https://batocera.org/[Batocera]
+As for me -- Batocera is a standard for emulation/vintage gaming. For sure, I'm talking about x86_64 version, existing ARM versions will be too weak for realtime translation x86_64 to ARM.
+
+Currently, I did not succeed with integration. But quick and dirty research (thanks, Google Gemini) shows, that it is feasible even with lack of GameScope integration. Time will tell.
+
+=== Adding more printers
+Actually I already added Chinese "YHK"-family "bear printer". They are pretty cheap, slow, but can be used without BLE (just regular Bluetooth), and it's just plain fun.
+
+There are also "Cat printers", nicely revere engineered in https://github.com/NaitLee/Cat-Printer[here] and https://github.com/rbaron/catprinter[here].  I'm optimistic about integration, but not too soon.
+
+=== Find a way to use CRT monitor
+It is possible to convert HDMI to composite or even RGB I guess. So someday I will try to find reproducible way to run this piece of software on real CRT TV.
+
+Don't ask why. Because we can =).
+
+Anyway, thank you for reading.
+
+Should you have any questions -- feel free to contact me via issue on GitHub. Pull requests are also welcome.
+
+
+
+
+
