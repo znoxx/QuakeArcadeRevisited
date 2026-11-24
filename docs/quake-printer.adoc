@@ -1,1 +1,372 @@
 = Printing Quake Arcade Tournament tickets
+
+Just to remind the context -- original Quake Arcade Tournament Edition can print tickets, while you collect bonuses during the gameplay.
+
+It looks quite feasible to implement this mechanism using more or less modern hardware without searching for original Citizen printers, used with QATE cabinet.
+
+For details, one can refer to main readme xref:../README.adoc[file].
+
+== How it works ?
+Since we are under Wine, we can use some benefits, like connecting external device for specific wineprefix.
+
+Examine your <wineprefix>/dosdevices dir. You will see something like this
+
+image::images/dosdevices_folder.png[]
+
+It's a set of symbolic links, for example /dev/ttyS0 impersonates COM1 device. If one sends data to COM1 in Windows app, host linux system will send data to /dev/ttyS0.
+
+Nice. Let's create some abstract printer port:
+----
+cd <wineprefix>/dosdevices
+mkfifo /tmp/quake_printer
+ln -s /tmp/quake_printer prn
+----
+
+Good old PRN port from dos times will now will be able in Windows app, which is running under your wine prefix! All data, sent to PRN device will be redirected to fifo device /tmp/quake_printer!
+
+From now on we can read FIFO device in Linux in background and do all transformations we need. E.g. convert Citizen data to ESC/POS.
+
+Folder `quake_printer` in project root contains several Python scripts, which do necessary conversions on-the-fly.
+
+== Supported printers
+
+=== Generic wired ESC/POS printer
+
+Any ESC/POS-compatible printer will do the job.
+
+It can be connected via:
+
+* USB with LP interface
+* Serial port (or USB-TTL converted attached)
+
+Tested models: Adafruit Thermal printer via USB-TTL converter and some generic POS printer with LP interface.
+
+image::images/generic_serial_escpos.png[]
+
+=== Bluetooth ESC/POS printer
+
+Some POS do have BT connection to printer, and it also works. Your kernel must have support for RFCOMM sockets, or you can use some old-style tools to create rfcomm device and use as serial port (like wired printer)
+
+image::images/bt_escpos_printer.png[]
+
+=== YHK printer for kids
+
+So-called "Bear printer", thanks to https://github.com/abhigkar/YHK-Cat-Thermal-Printer[this repo].
+
+image::images/bear_printer.png[]
+
+Do not get confused (like me first time) -- there are zillions of "Cat printers" sold on AliExpress and EBay. "Bear" != "CAT".
+
+* "Bear" printer can work with regular non-ble bluetooth. "Cat" printer is BLE only.
+* "Bear" printer has "YHK" in device name
+* "Bear" printer works with "WalkPrint" Android App. "Cat" printer uses different app.
+
+TODO: "Cat" printer has not-so-bad chances to be supported, but not right now. Pull requests are welcome.
+
+== Using generic wired ESC/POS printer
+
+=== Conversion process
+
+```
+@startuml
+title General Printing Workflow from Wine to Thermal Printer
+
+actor "Wine Application" as Wine
+participant "PRN Port\n(Linux FIFO Pipe)" as FIFO
+participant "Print Dispatcher\n(escpos_runner)" as Runner
+participant "Command Translator\n(citi2escpos)" as Translator
+participant "Queue Server\n(escpos_wired_server)" as Server
+participant "USB Thermal Printer" as Printer
+
+Wine -> FIFO : Sends ticket for printing\n(legacy Citizen printer format)
+FIFO -> Runner : Passes data stream
+
+Runner -> Runner : Splits stream into individual tickets
+
+loop For each ticket
+    Runner -> Translator : Passes ticket for conversion
+    Translator --> Runner : Returns ticket in ESC/POS format
+    Runner -> Server : Sends ready ticket via socket
+    Server -> Server : Places ticket into print queue
+end
+
+Server -> Printer : Sequentially sends tickets from queue to print
+
+@enduml
+```
+
+image::images/wired_escpos_printer_diagramm.png[Conversion for wired ESC/POS printer]
+
+
+Looks complicated, but not really.
+
+=== Example run
+It is assumed, that your printer is connected, and turned on.
+
+
+Scripts are located in `quake_printer` folder in project root folder.
+. Connect your device and turn it on. Serial printer may be detected as e.g. `/dev/ttyUSB0`, generic USB ones -- something like `/dev/usb/lp0`. Check your dmesg anyway.
+. Write down your detected device name.
+. Initialize your python venv via `./prepare.sh` (if not done before)  or via python directly and activate it.
+. Using your venv, install requirements from requirements.txt
+. Create FIFO device via `mkfifo /tmp/quake_printer` if not done before.
+
+From now on you have 2 options:
+
+. Run via honcho in one command -- `.venv/bin/honcho -f ./honcho/Procfile.ESC/POS_WIRED start`. Please edit procfile to match your device.
+. Run 2 commands in separate terminal windows
++
+```
+## first window -- replace with your device name
+./escpos_wired_server.py --device /dev/ttyUSB0
+
+## second window -- compress new lines option is needed to save your paper and time
+./escpos_runner.py --compress-newlines
+```
+
+From now on one can create symlink `prn->/tmp/quake_printer` in wineprefix/dosdevices and try to catch some prizes in Quake Arcade Tournament Edition.
+
+NOTE: Do not forget to enable printer in QATE settings
+
+To stop printer scripts, just press `Ctrl-C` in honcho terminal or in both terminals started manually.
+
+
+== Using BT ESC/POS Printer
+
+=== Conversion process
+
+```
+@startuml
+title General Printing Workflow from Wine to Bluetooth Thermal Printer
+
+actor "Wine Application" as Wine
+participant "PRN Port\n(Linux FIFO Pipe)" as FIFO
+participant "Print Dispatcher\n(escpos_runner)" as Runner
+participant "Command Translator\n(citi2escpos)" as Translator
+participant "Bluetooth Queue Server\n(escpos_bt_server)" as Server
+participant "Bluetooth Thermal Printer" as Printer
+
+Wine -> FIFO : Sends ticket for printing\n(legacy Citizen printer format)
+FIFO -> Runner : Passes data stream
+
+Runner -> Runner : Splits stream into individual tickets
+
+loop For each ticket
+    Runner -> Translator : Passes ticket for conversion
+    Translator --> Runner : Returns ticket in ESC/POS format
+    Runner -> Server : Sends ready ticket via socket
+    Server -> Server : Places ticket into print queue
+end
+
+Server -> Printer : Sequentially sends tickets via Bluetooth to print
+
+@enduml
+```
+
+image::images/bt_escpos_printer_diagramm.png[Conversion for BT ESC/POS printer]
+
+BT version uses RFCOMM socket. However, your kernel should support it.
+
+
+=== Example run
+It is assumed, that your BT stack is working.
+
+Scripts are located in `quake_printer` folder in project root folder.
+
+. Pair your device and trusted via your Linux OS. It can be done via BT applet or `bluetoothctl`
+. Write down your generic BT ESC/POS device MAC address
+. Initialize your python venv via `./prepare.sh` (if not done before)  or via python directly and activate it.
+. Using your venv, install requirements from requirements.txt
+. Create FIFO device via `mkfifo /tmp/quake_printer` if not done before.
+
+From now on you have 2 options:
+
+. Run via honcho in one command -- `.venv/bin/honcho -f ./honcho/Procfile.ESCPOS_BT start`. Please edit procfile to match your MAC.
+. Run 2 commands in separate terminal windows
++
+```
+## first window -- replace with your device MAC
+./escpos_bt_server.py -m 66:12:32:3A:8F:9C
+
+## second window -- compress new lines option is needed to save your paper and time
+./escpos_runner.py --compress-newlines
+```
+
+From now on one can create symlink `prn->/tmp/quake_printer` in wineprefix/dosdevices and try to catch some prizes in Quake Arcade Tournament Edition.
+
+NOTE: Do not forget to enable printer in QATE settings
+
+To stop printer scripts, just press `Ctrl-C` in honcho terminal or in both terminals started manually.
+
+== Using YHK "Bear" kids printer
+
+This part is the most fun one, but most complicated.
+
+Another step is added. Since those cheap printers "understand" only bitmaps in some proprietary format, extra step to convert ESCPOS to image is added.
+
+```
+@startuml
+title General Printing Workflow from Wine to YHK Bluetooth Printer
+
+actor "Wine Application" as Wine
+participant "PRN Port\n(Linux FIFO Pipe)" as FIFO
+participant "Print Dispatcher\n(yhk_runner)" as Runner
+participant "Command Translator\n(citi2escpos)" as Translator
+participant "Image Renderer\n(escpos2png)" as Renderer
+participant "YHK Bluetooth Server\n(yhk_bt_server)" as Server
+participant "YHK Bluetooth Printer" as Printer
+
+Wine -> FIFO : Sends ticket for printing\n(legacy Citizen printer format)
+FIFO -> Runner : Passes data stream
+
+Runner -> Runner : Splits stream into individual tickets
+
+loop For each ticket
+    Runner -> Translator : Passes ticket for conversion
+    Translator --> Runner : Returns ticket in ESC/POS format
+    Runner -> Renderer : Passes ESC/POS ticket for rendering
+    Renderer --> Runner : Returns ticket as PNG image
+    Runner -> Server : Sends ticket image via socket
+    Server -> Server : Places ticket image into print queue
+end
+
+Server -> Printer : Sequentially sends rasterized tickets via Bluetooth to print
+
+@enduml
+```
+
+image::images/bt_yhk_printer_diagramm.png[Conversion for BT YHK printer]
+
+Extra step added -- image generation from ESC/POS data to bitmap image via well-known python Pillow library.
+
+=== Example run
+It is assumed, that your BT stack is working.
+
+Scripts are located in `quake_printer` folder in project root folder.
+
+. Pair your device and trusted via your Linux OS. It can be done via BT applet or `bluetoothctl`
+. Write down your YHK device MAC address
+. Initialize your python venv via `./prepare.sh` (if not done before)  or via python directly and activate it.
+. Using your venv, install requirements from requirements.txt
+. Create FIFO device via `mkfifo /tmp/quake_printer`, if not done before.
+
+From now on you have 2 options:
+
+. Run via honcho in one command -- `.venv/bin/honcho -f ./honcho/Procfile.YHK start`. Please edit procfile to match your MAC.
+. Run 2 commands in separate terminal windows
++
+```
+## first window -- replace with your device MAC
+./yhk_bt_server.py -m 1E:95:E2:EE:29:D2
+
+## second window -- compress new lines option is needed to save your paper and time
+./yhk_runner.py --compress-newlines
+```
+
+From now on one can create symlink `prn->/tmp/quake_printer` in wineprefix/dosdevices and try to catch some prizes in Quake Arcade Tournament Edition.
+
+NOTE: Do not forget to enable printer in QATE settings
+
+To stop printer scripts, just press `Ctrl-C` in honcho terminal or in both terminals started manually.
+
+== Testing prints without QATE
+
+Overall stack (if running) can be tested without QATE running.
+
+Some dumps from QATE are saved in `test_data` dir.
+
+Try:
+```
+cat test_data/partial_cut.txt >/tmp/quake_pipe
+cat test_data/full_cut.txt >/tmp/quake_pipe
+```
+
+Your printer should print two tickets!
+
+If you are using YHK one -- you will notice that last line in "partial cut" mode has a gap. It's a simulation of "knife" in POS printer.
+
+I don't own a printer with cutter, but it should work OOB.
+
+== Overall scripts documentation
+* Scripts are designed with "modularity" in mind and actually perform as part of pipeline.
+* Runner scripts are actually wrappers for functionality.
+* Server scripts are designed to same way. BT ones keep RFCOMM socket connection to device and open yet another Unix socket for data exchange.
+
+=== citi2escpos.py
+
+Actual converter from Citizen flow to ESC/POS.
+Has options for "new line compression" to save your thermal paper and passing "cutter" command.
+
+Send "Citizen" data to stdin, catch ESC/POS flow on stdout.
+
+Can be used as standalone one.
+
+==== Limitations
+Most probably will fail on non-latin characters. Designed to be used with QATE only, but can be extended, if needed to support even Unicode or national chars.
+
+NOTE: Citizen printer has more than one color. Alternative color is processed as "bold+underline".
+
+=== escpos2png.py
+This one is designed to create bitmaps from ESC/POS flow, which are sent to e.g. YHK printer, since it does not understand ASCII flow.
+
+Fonts are picked in best-effort mode, but one can use own font.
+
+By default, input is STDIN, output is STDOUT for pipelining purposes. However, one can specify input and output data as files.
+
+Can be used standalone.
+
+
+=== yhk_bt_server.py
+
+Interacts with YHK BT printer.
+
+* Connects to printer
+* Creates /tmp/yhk_printer.sock unix socket (location can be changed in parameters)
+* Waits for images sent to this socket
+* Calculates approximate print time, handles queue and some housekeeping like reconnects in the best effort mode
+
+Also, can rotate image if needed.
+
+Can be used standalone to send pictures to your YHK printer via socket
+
+NOTE: Can use different channels for BT connection. For example YHK printer is working on channel 2.
+
+==== Manual data sending
+Assuming server is up and running:
+```
+./citi2escpos.py --cutter <test_data/full_cut.txt | ./escpos2png.py | socat - UNIX-CONNECT:/tmp/yhk_printer.sock
+```
+
+=== yhk_runner.py
+
+Pipeline script to "rule them all". Passes parameters for converters mentioned above and allows to save some debug data.
+
+Collects data from FIFO, processes and sends to socket. Almost fully is parametrized.
+
+=== escpos_bt_server.py
+
+Works like yhk_bt_server mentioned above, but expects plain ESC/POS flow instead of image. Consider it as simplified version of YHK one.
+
+=== escpos_runner.py
+
+Yet another runner, but for escpos option. Grabs data from FIFO, sends to server unix socket. Almost fully parametrized.
+
+=== Folder helper_scripts
+
+Some scripts like valid ESC/POS generator for testing purposes, also starter/stopper for Honcho procfiles. Can be used for creation desktop scrips.
+
+Adjust for your needs.
+
+== Note about Honcho
+Honcho is used for just managing several scripts at once and stop them correctly via ctrl-c.
+
+Anything else, like tmux, supervisor or anything else can be used instead.
+
+== TODOs
+Support "Cat" printer "just for loolz". Someday, when I will have time and printer itself.
+
+Support standard CUPS stack to allow prints on any CUPS-connected printer.
+
+May be containerization to avoid using zillion of scripts.
+
+

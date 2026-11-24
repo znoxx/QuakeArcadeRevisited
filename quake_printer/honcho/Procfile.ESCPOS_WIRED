@@ -1,0 +1,3 @@
+escpos_server: ./escpos_wired_server.py --device /dev/ttyUSB0
+escpos_runner: ./escpos_runner.py --compress-newlines
+

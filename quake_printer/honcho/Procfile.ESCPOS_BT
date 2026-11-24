@@ -1,0 +1,3 @@
+ebt_server: ./escpos_bt_server.py -m 66:12:32:3A:8F:9C
+ebt_runner: ./escpos_runner.py --compress-newlines
+
