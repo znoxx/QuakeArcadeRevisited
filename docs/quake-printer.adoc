@@ -287,6 +287,34 @@ If you are using YHK one -- you will notice that last line in "partial cut" mode
 
 I don't own a printer with cutter, but it should work OOB.
 
+== Results
+image::images/printed_tickets.png[]
+
+Same image from main document, but with comments:
+
+* Left one is printed on generic ESC/POS printer.
+* Right one is created with YHK printer with conversion to bitmap.
+
+=== Pro et contra
+Print on generic ESC/POS is fast and cutter can be supported. Also overall quality of such products appears to be better, since they are designed for retail non-stop usage on daily basis.
+
+However, YHK is slow, since we need time to print those raster images. But look, almost no-name printer designed for kids used in context with brutal Quake is looking cool :).
+
+One can adjust speed and frequency of prizes to mitigate with printer speed, so should not be a problem.
+
+Also, there is a big chance, that YHK printer will turn off with timeout (still not completely investigated), so i stick to 2 points:
+
+* Use USB charger with YHK printer connected on long game sessions
+* Scripts keep BT connection up during runtime. This _most likely_ prevents printer sleeping, but drains battery. See point above.
+
+==== Battery safety
+I don't have any illusions about quality of built-in batteries, so good option here will be replacing battery with buck converter and powering YHK and alike printers via 12v stepped down to e.g. 7.8 volts.
+Spoiler: I already did it in proof-of-concept mode for battery powered retail generic ESC/POS printer and it worked fine.
+
+Unfortunately, one cannot disconnect battery and use plain 5v power. Printer needs higher voltage (taken from battery as a buffer) to heat thermal mechanism and mechanics. So it's a subject of technical experiment in visible future.
+
+
+
 == Overall scripts documentation
 * Scripts are designed with "modularity" in mind and actually perform as part of pipeline.
 * Runner scripts are actually wrappers for functionality.
@@ -363,6 +391,8 @@ Honcho is used for just managing several scripts at once and stop them correctly
 Anything else, like tmux, supervisor or anything else can be used instead.
 
 == TODOs
+Try to extract battery from YHK and use step-down converter and 12v power to avoid battery leak/malfunctional at some moment.
+
 Support "Cat" printer "just for loolz". Someday, when I will have time and printer itself.
 
 Support standard CUPS stack to allow prints on any CUPS-connected printer.

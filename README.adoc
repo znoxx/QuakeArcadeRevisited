@@ -253,6 +253,11 @@ Due to flexibility of Wine, we can redirect PRN port of Windows to FIFO buffer c
 
 Long story short: it worked. It worked perfectly. Of course, with some tradeoffs, but I have got tickets!!
 
+*Result!*
+
+image::docs/images/printed_tickets.png[]
+
+
 For detailed howto -- use this xref:docs/quake-printer.adoc[document].
 
 == Custom controller

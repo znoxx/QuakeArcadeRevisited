@@ -1,1 +1,154 @@
 = Creating custom controller for Quake Arcade Tournament Edition
+
+QATE cabinet has custom controller, even linked to some custom device.
+
+However, it is possible to created your own dedicated control panel, which can be installed later into your custom arcade.
+
+This file contains description of my own custom control panel for quake.
+
+For details, one can refer to main readme xref:../README.adoc[file].
+
+== What will be done
+
+* Custom USB HID device, impersonating WASD-keyboard + 3 button Mouse
+* Custom panel created with laser-cut plywood
+* Some 3d-printed things to hold buttons for example
+
+So finally we will just connect to USB port and use this custom controller, rather than standard mouse and keyboard just for look and feel.
+
+Do not consider it as sort of final version. Your mileage may vary. I already have an arcade cabinet, and I just wanted to add dedicated panel to it.
+
+== Buttons and mouse movement
+
+Original Quake Arcade Tournament Edtion cabinet uses' trackball. However, "embedded trackball" is quite rare and expensive.
+
+So, I decided to use so-called "Arduino analog joystick"
+
+image::images/arduino-stick.png[]
+
+Buttons are pretty straightforward -- mechanical switches for keyboard.
+
+image::images/kbd_switch.png[]
+
+== Controller
+
+=== Choice of hardware
+I decided to use WaveShare RPI2040-PiZero. It has enough pins, relatively cheap and powerful. Also, modern Type-C input is a good option.
+
+image::images/rpi-2040.png[]
+
+Programmed via Arduino IDE using https://github.com/earlephilhower/arduino-pico[arduino-pico (Earle Philhower)] + TinyUSB as USB Stack.
+
+
+=== Firmware
+
+Can be found in quake_controller/firmware/QuakeController.ino
+
+=== Wiring
+
+.Controller Component Wiring Diagram (RP2040)
+[cols="2,1,1,2,3", options="header"]
+|===
+
+| Component | Component Pin | RP2040 Pin (GPIO) | Sketch Function | Notes / Wiring
+
+| *Analog Joystick*
+| VRx (X-Axis)
+| `GP26` (ADC0)
+| Mouse X movement
+| Analog input (`0..1023`). Module power strictly *3.3V* and *GND*.
+
+| *Analog Joystick*
+| VRy (Y-Axis)
+| `GP27` (ADC1)
+| Mouse Y movement
+| Analog input (`0..1023`).
+
+| *Left Mouse Button (LMB)*
+| Button pin
+| `GP13`
+| Left mouse click (`MOUSE_BUTTON_LEFT`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+
+| *Middle Mouse Button (MMB)* (or joystick SW button)
+| Button pin, or wire to joystick button pin
+| `GP14`
+| Middle mouse click (`MOUSE_BUTTON_MIDDLE`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+
+| *Right Mouse Button (RMB)*
+| Button pin
+| `GP15`
+| Right mouse click (`MOUSE_BUTTON_RIGHT`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+
+| *Movement Button 1*
+| Button pin
+| `GP2`
+| `W` key (`HID_KEY_W`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+
+| *Movement Button 2*
+| Button pin
+| `GP3`
+| `A` key (`HID_KEY_A`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+
+| *Movement Button 3*
+| Button pin
+| `GP4`
+| `S` key (`HID_KEY_S`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+
+| *Movement Button 4*
+| Button pin
+| `GP5`
+| `D` key (`HID_KEY_D`)
+| Connect the second button pin to *GND* (`INPUT_PULLUP`).
+|===
+
+[IMPORTANT]
+====
+* *Joystick Power:* Connect the joystick module's `VCC`/`+5V` pin strictly to the *3.3V* output on the RP2040 board. Supplying 5V will send 5V into the `GP26`/`GP27` analog pins when the stick is moved, which will permanently damage the chip.
+* *IDE Configuration:* For the `<Adafruit_TinyUSB.h>` library to compile, select *Adafruit TinyUSB* under `Tools` -> `USB Stack` in the Arduino IDE.
+====
+
+== Housing
+
+=== 3D prints
+Some parts like housing for joystick and switches were printed  with 3D printer.
+
+==== Joystick housing
+Remixed from this https://www.thingiverse.com/thing:4434019[design] to be mountable to panel.
+
+STL file can be found in `quake_controller/3dmodels` along with washer for panel top.
+
+==== Controller housing
+
+Taken from https://www.thingiverse.com/thing:5402945[here]
+
+==== Button housing
+
+Used 24mm arcade button housing from https://www.thingiverse.com/thing:6092707[here]
+
+=== Plywood laser cut
+
+Can be found in `quake_controller/panel_laser_cut`.
+
+Nothing special, fits my current arcade cabinet. Definately will not fit your needs, but well, will give you ideas for size and button placing.
+
+== Putting it all together
+
+Current panel is on photos below.
+
+image::images/panel1.png[]
+
+image::images/panel2.png[]
+
+Works, quite playable.
+
+
+
+
+
+
