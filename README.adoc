@@ -147,7 +147,7 @@ Despite the fact, that there is an option like `avi_fullscreen` in other config 
 
 NOTE: Most probably one should re-encode them to something consumable by wine + upscale to native resolution. Not today.
 
-==== ID/config.cfg
+==== ID1/config.cfg
 Let's configure input to make our system usable.
 
 ===== Lines to add
