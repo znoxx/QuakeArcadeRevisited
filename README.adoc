@@ -87,7 +87,7 @@ You have:
 
 Last one appears to be mandatory for current setup, but if one is running it on obsolete hardware -- you are on your own.
 
-At least with DXVK and
+At least with DXVK and Vulkan-enabled videocard "workred for me".
 
 === Preparation
 . Put `Quake` folder to your e.g. `/home/user/Games/ game directory

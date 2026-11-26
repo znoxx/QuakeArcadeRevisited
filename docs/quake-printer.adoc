@@ -55,7 +55,7 @@ So-called "Bear printer", thanks to https://github.com/abhigkar/YHK-Cat-Thermal-
 
 image::images/bear_printer.png[]
 
-Do not get confused (like me first time) -- there are zillions of "Cat printers" sold on AliExpress and EBay. "Bear" != "CAT".
+Do not get confused (like me first time) -- there are zillions of "Cat printers" sold on AliExpress and EBay. "Bear" != "Cat".
 
 * "Bear" printer can work with regular non-ble bluetooth. "Cat" printer is BLE only.
 * "Bear" printer has "YHK" in device name
@@ -105,6 +105,7 @@ It is assumed, that your printer is connected, and turned on.
 
 
 Scripts are located in `quake_printer` folder in project root folder.
+
 . Connect your device and turn it on. Serial printer may be detected as e.g. `/dev/ttyUSB0`, generic USB ones -- something like `/dev/usb/lp0`. Check your dmesg anyway.
 . Write down your detected device name.
 . Initialize your python venv via `./prepare.sh` (if not done before)  or via python directly and activate it.
